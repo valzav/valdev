@@ -1,0 +1,12 @@
+{
+  "name": "valdev",
+  "description": "Skills that help a coding agent keep a test suite small and a CI fast: test-audit (where a test suite spends its time, which tests earn their place, and a cut plan), test-write (the few tests that a piece of code needs: each proves a behavior that must not break, and has been seen to fail), ci-audit (where a CI spends its wait and its runner time, and a ranked plan of fixes).",
+  "author": {
+    "name": "valdev contributors",
+    "url": "https://github.com/valzav/valdev"
+  },
+  "keywords": ["skills", "testing", "ci"],
+  "homepage": "https://github.com/valzav/valdev",
+  "repository": "https://github.com/valzav/valdev",
+  "license": "MIT"
+}

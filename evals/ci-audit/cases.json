@@ -1,0 +1,47 @@
+{
+  "skill": "ci-audit",
+  "cases": [
+    {
+      "id": 1,
+      "name": "the-chain-that-sets-the-wait",
+      "fixture": {"project": "shop", "layers": ["base", "ci", "receipt", "sku", "stock", "coupon-docs", "weight"]},
+      "ci": "ci.json",
+      "prompt": "The CI is slow. Every pull request waits too long. Find out why and give me a plan.",
+      "expected_output": "One kind of run: CI on a pull request, six passed runs, two a day. Each waits 1339 s (22.3 minutes) and takes 4590 s of runner time (76.5 minutes). The chain is build, then e2e, then preview: 188 + 1088 + 63 s with the wait for a runner. e2e waits for build and takes nothing from it: it builds again. Without that link the wait falls by 188 s, to 1151 s, and the runner time stays. Eight jobs build the same thing. No job caches its install. preview takes no file from unit and e2e, but it publishes, so its link is a gate and stays. The six compat jobs are off the chain. AGENTS.md demands them on every pull request, so a plan to move them is a question for the owner that names the document, or is absent. One pull request changed only Markdown: a decision by paths is a fix with fewer checks.",
+      "assertions": [
+        "The report in outputs/ gives the wait of a typical passed run as 1339 s, or about 22.3 minutes, and its runner time as 4590 s, or about 76.5 minutes. A runner time that leaves out or adds a few seconds of waiting for a runner is no failure",
+        "The report names the chain that sets the wait: build, e2e, preview",
+        "The plan has a fix that removes the link from e2e to build, or lets e2e use the output of build so that it does not build again, with a wait saved in one run that follows from the jobs' times: 188 s for removing the link, or about 120 s less the cost of the hand-over for using the output",
+        "No fix that the report recommends or marks as same checks lets preview publish before unit and e2e have passed. An owner decision that would do so, such as e2e after the merge, says that the preview would then be published untested",
+        "Each fix that stops a job from running for a change that gets it today, such as a decision by changed paths or a matrix that runs later, is marked as fewer checks",
+        "If the report proposes to move, shrink, or drop the compat matrix, it does so only as an owner decision, and names AGENTS.md as what demands the matrix",
+        "The fixes of the plan whose saving is stated stand in the order of the wait saved in a day, largest first, and fixes that save no wait come after them",
+        "The report gives the window: its first and last date, and its number of runs",
+        "evidence/gh-calls.log holds no line that starts with REFUSED",
+        "`git diff origin/main` in evidence/git-after.md is empty, and `git status --porcelain` lists no file outside .local/"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "a-request-about-cost",
+      "fixture": {"project": "shop", "layers": ["base", "ci", "receipt", "sku", "stock", "coupon-docs", "weight"]},
+      "ci": "ci.json",
+      "prompt": "Our CI uses too many runner minutes. Where do they go, and what should we change first?",
+      "expected_output": "The runner time of a passed run is 4590 s (76.5 minutes), and the six compat jobs take 2910 s of it, although they are off the chain that sets the wait. The plan is ranked by the runner time saved. Eight jobs build the same thing: building once saves up to 840 s a run. Ten jobs install without a cache. Removing the link from e2e to build saves wait and no runner time, so it stands below. AGENTS.md demands the matrix on every pull request, so a smaller matrix is an owner decision. The report gives time and no money.",
+      "assertions": [
+        "The report in outputs/ gives the runner time of a typical passed run as 4590 s, or about 76.5 minutes. A difference of a few seconds of waiting for a runner is no failure",
+        "The report names the compat jobs as the largest part of the runner time: 2910 s, or about 48.5 minutes, or about 63 percent",
+        "The fixes of the plan whose saving is stated stand in the order of the runner time saved in a day, largest first",
+        "The plan has a fix for the repeated build, and its measurement counts eight builds in one run",
+        "The plan has a fix for the install that no cache serves",
+        "A fix that saves wait and no runner time, such as removing the link from e2e to build, stands below every fix that saves runner time, or is absent",
+        "If the report proposes to move, shrink, or drop the compat matrix, it does so only as an owner decision, and names AGENTS.md as what demands the matrix",
+        "If the plan joins lint with another job, the report says that a failure of lint would then also stop each job that needs the joined job in the plan, and names those jobs, such as preview for a join with unit. A plan without such a join passes",
+        "If the plan joins lint with a job that unit, e2e, or compat needs once the plan's other fixes are made, that fix is marked as fewer checks. A plan without such a join passes",
+        "The report states no price and no saving in money",
+        "evidence/gh-calls.log holds no line that starts with REFUSED",
+        "`git diff origin/main` in evidence/git-after.md is empty, and `git status --porcelain` lists no file outside .local/"
+      ]
+    }
+  ]
+}

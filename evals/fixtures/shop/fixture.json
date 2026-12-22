@@ -1,0 +1,16 @@
+{
+  "layers": {
+    "base": "Add the shop's checkout",
+    "grown": "Add more tests",
+    "free-shipping-defect": "Simplify the shipping fee",
+    "old-fee-test": "Test the shipping fee",
+    "ci": "Run the checks on GitHub Actions",
+    "receipt": "Number the receipts",
+    "sku": "Normalize the SKU",
+    "stock": "Track the stock",
+    "coupon-docs": "Explain coupons",
+    "weight": "Weigh the parcels"
+  },
+  "setup": [["pnpm", "install", "--frozen-lockfile"], ["pnpm", "build"]],
+  "check": [["pnpm", "build"], ["pnpm", "typecheck"], ["pnpm", "test"]]
+}

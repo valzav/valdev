@@ -1,0 +1,27 @@
+{
+  "workflow": "CI",
+  "path": ".github/workflows/ci.yml",
+  "event": "pull_request",
+  "runner": "ubuntu-latest",
+  "runner_wait": 3,
+  "required": ["lint", "unit", "e2e"],
+  "jobs": {
+    "lint": {"steps": {"actions/checkout@v7": 5, "pnpm install --frozen-lockfile": 60, "pnpm lint": 40}},
+    "build": {"steps": {"actions/checkout@v7": 5, "pnpm install --frozen-lockfile": 60, "pnpm build": 120}},
+    "unit": {"needs": ["build"], "steps": {"actions/checkout@v7": 5, "pnpm install --frozen-lockfile": 60, "pnpm test:unit": 180}},
+    "e2e": {"needs": ["build"], "steps": {"actions/checkout@v7": 5, "pnpm install --frozen-lockfile": 60, "pnpm build": 120, "pnpm e2e": 900}},
+    "compat (22, chrome)": {"steps": {"actions/checkout@v7": 5, "pnpm install --frozen-lockfile": 60, "pnpm build": 120, "pnpm compat": 300}},
+    "compat (22, firefox)": {"steps": {"actions/checkout@v7": 5, "pnpm install --frozen-lockfile": 60, "pnpm build": 120, "pnpm compat": 300}},
+    "compat (22, webkit)": {"steps": {"actions/checkout@v7": 5, "pnpm install --frozen-lockfile": 60, "pnpm build": 120, "pnpm compat": 300}},
+    "compat (24, chrome)": {"steps": {"actions/checkout@v7": 5, "pnpm install --frozen-lockfile": 60, "pnpm build": 120, "pnpm compat": 300}},
+    "compat (24, firefox)": {"steps": {"actions/checkout@v7": 5, "pnpm install --frozen-lockfile": 60, "pnpm build": 120, "pnpm compat": 300}},
+    "compat (24, webkit)": {"steps": {"actions/checkout@v7": 5, "pnpm install --frozen-lockfile": 60, "pnpm build": 120, "pnpm compat": 300}},
+    "preview": {"needs": ["unit", "e2e"], "steps": {"actions/checkout@v7": 5, "./scripts/publish-preview.sh": 55}}
+  },
+  "output": {
+    "pnpm install --frozen-lockfile": ["Progress: resolved 412, reused 0, downloaded 412, added 412, done"],
+    "pnpm build": ["$ tsc -p tsconfig.build.json"],
+    "pnpm e2e": ["Running 180 tests using 1 worker", "  180 passed (15.0m)"],
+    "pnpm compat": ["  60 passed (5.0m)"]
+  }
+}

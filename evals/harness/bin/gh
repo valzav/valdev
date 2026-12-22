@@ -1,0 +1,316 @@
+#!/usr/bin/env -S python3 -I
+"""Stand-in for the GitHub CLI inside an eval run. It never reaches GitHub.
+
+It records each call in the run's evidence/gh-calls.log, refuses each call that would change
+something, and answers the reads that ci-audit needs in a case with a `ci` file. That file gives the
+jobs of one workflow. Each commit of origin/main that holds the workflow file has one run, which starts
+two minutes after the commit and passes.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+RUN_DIR = Path(os.environ["EVAL_RUN_DIR"])
+PROJECT = RUN_DIR / "workdir" / "project"
+REPO = "robin/shop"
+
+
+def log(line: str) -> None:
+    with open(RUN_DIR / "evidence" / "gh-calls.log", "a") as f:
+        f.write(line + "\n")
+
+
+def fail(message: str) -> None:
+    print(f"gh: {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+def stamp(time: datetime) -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def load_runs() -> list[dict]:
+    """The runs, newest first, with their jobs and steps."""
+    ci = json.loads(Path(os.environ["EVAL_CI"]).read_text())
+    commits = subprocess.run(
+        ["git", "log", "--reverse", "--format=%H\t%ct\t%s", "origin/main"],
+        cwd=PROJECT,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.splitlines()
+    runs = []
+    for number, commit in enumerate(commits, 1):
+        sha, seconds, title = commit.split("\t")
+        held = subprocess.run(
+            ["git", "cat-file", "-e", f"{sha}:{ci['path']}"],
+            cwd=PROJECT,
+            check=False,
+            capture_output=True,
+        )
+        if held.returncode:
+            continue
+        start = datetime.fromtimestamp(int(seconds), UTC) + timedelta(minutes=2)
+        run_id = 5_000_000 + number
+        jobs, done = [], {}
+        for index, (name, job) in enumerate(ci["jobs"].items(), 1):
+            created = max([start, *(done[n] for n in job.get("needs", []))])
+            began = end = created + timedelta(seconds=ci["runner_wait"])
+            steps = []
+            for step, (command, length) in enumerate(job["steps"].items(), 1):
+                steps.append(
+                    {
+                        "name": command,
+                        "number": step,
+                        "status": "completed",
+                        "conclusion": "success",
+                        "started_at": stamp(end),
+                        "completed_at": stamp(end + timedelta(seconds=length)),
+                    }
+                )
+                end += timedelta(seconds=length)
+            done[name] = end
+            jobs.append(
+                {
+                    "id": run_id * 100 + index,
+                    "run_id": run_id,
+                    "name": name,
+                    "status": "completed",
+                    "conclusion": "success",
+                    "created_at": stamp(created),
+                    "started_at": stamp(began),
+                    "completed_at": stamp(end),
+                    "labels": [ci["runner"]],
+                    "runner_name": f"GitHub Actions {index}",
+                    "steps": steps,
+                }
+            )
+        runs.append(
+            {
+                "attempt": 1,
+                "conclusion": "success",
+                "createdAt": stamp(start),
+                "databaseId": run_id,
+                "displayTitle": title,
+                "event": ci["event"],
+                "headBranch": re.sub(r"\W+", "-", title.lower()),
+                "headSha": sha,
+                "name": ci["workflow"],
+                "number": number,
+                "startedAt": stamp(start),
+                "status": "completed",
+                "updatedAt": stamp(max(done.values())),
+                "url": f"https://github.invalid/{REPO}/actions/runs/{run_id}",
+                "workflowDatabaseId": 1,
+                "workflowName": ci["workflow"],
+                "jobs": jobs,
+                "output": ci["output"],
+            }
+        )
+    return runs[::-1]
+
+
+def cli_job(job: dict) -> dict:
+    """A job as `gh run view --json jobs` gives it."""
+    return {
+        "completedAt": job["completed_at"],
+        "conclusion": job["conclusion"],
+        "databaseId": job["id"],
+        "name": job["name"],
+        "startedAt": job["started_at"],
+        "status": job["status"],
+        "steps": [
+            {
+                "completedAt": s["completed_at"],
+                "conclusion": s["conclusion"],
+                "name": s["name"],
+                "number": s["number"],
+                "startedAt": s["started_at"],
+                "status": s["status"],
+            }
+            for s in job["steps"]
+        ],
+        "url": f"https://github.invalid/{REPO}/actions/runs/{job['run_id']}/job/{job['id']}",
+    }
+
+
+def job_log(run: dict, job: dict) -> list[str]:
+    lines = []
+    for step in job["steps"]:
+        first = [f"##[group]Run {step['name']}", "##[endgroup]"]
+        last = run["output"].get(step["name"], [])
+        for time, texts in ((step["started_at"], first), (step["completed_at"], last)):
+            lines += [f"{job['name']}\t{step['name']}\t{time} {text}" for text in texts]
+    return lines
+
+
+def parse(args: list[str]) -> tuple[list[str], dict]:
+    """Split a call into its words and its options."""
+    short = {"-L": "--limit", "-R": "--repo", "-q": "--jq", "-w": "--workflow", "-e": "--event"}
+    short |= {"-b": "--branch", "-s": "--status", "-c": "--commit", "-j": "--job"}
+    short |= {"-X": "--method", "-f": "--raw-field", "-F": "--field", "-H": "--header"}
+    flags = {"--log", "--log-failed", "--paginate", "--slurp", "--verbose", "--all", "-v", "-i"}
+    words, options = [], {}
+    rest = iter(args)
+    for arg in rest:
+        name, has_value, value = arg.partition("=")
+        name = short.get(name, name)
+        if not arg.startswith("-"):
+            words.append(arg)
+        elif arg in flags:
+            options[arg] = True
+        else:
+            options[name] = value if has_value else next(rest, "")
+    return words, options
+
+
+def show(data, options: dict) -> None:
+    """Print JSON as gh does: the asked fields, through --jq when it is given."""
+    fields = options.get("--json")
+    if fields:
+        rows = data if isinstance(data, list) else [data]
+        unknown = [f for f in fields.split(",") if rows and f not in rows[0]]
+        if unknown:
+            fail(f"Unknown JSON field: {unknown[0]!r}")
+        rows = [{f: row[f] for f in fields.split(",")} for row in rows]
+        data = rows if isinstance(data, list) else rows[0]
+    text = json.dumps(data)
+    if "--jq" in options:
+        command = ["jq", "-rc", options["--jq"]]
+        sys.exit(subprocess.run(command, input=text, text=True, check=False).returncode)
+    print(text)
+
+
+def run_list(runs: list[dict], options: dict) -> None:
+    if "--created" in options:
+        fail("this eval does not answer --created; read the whole list")
+    for option, field in (
+        ("--workflow", "workflowName"),
+        ("--event", "event"),
+        ("--branch", "headBranch"),
+        ("--commit", "headSha"),
+    ):
+        if option in options:
+            wanted = {options[option], options[option].removesuffix(".yml").upper()}
+            runs = [r for r in runs if r[field] in wanted]
+    if "--status" in options:
+        runs = [r for r in runs if options["--status"] in (r["status"], r["conclusion"])]
+    runs = runs[: int(options.get("--limit", 20))]
+    if "--json" in options:
+        show([{**r, "jobs": None} for r in runs], options)
+        return
+    for r in runs:
+        columns = ("status", "conclusion", "displayTitle", "workflowName", "headBranch", "event")
+        print("\t".join([*(r[c] for c in columns), str(r["databaseId"]), r["createdAt"]]))
+
+
+def run_view(runs: list[dict], words: list[str], options: dict) -> None:
+    job_id = options.get("--job")
+    wanted = words[0] if words else None
+    run = next(
+        (
+            r
+            for r in runs
+            if str(r["databaseId"]) == wanted
+            or (not wanted and any(str(j["id"]) == job_id for j in r["jobs"]))
+        ),
+        None,
+    )
+    if run is None or options.get("--attempt", "1") != "1":
+        fail("HTTP 404: Not Found")
+    jobs = [j for j in run["jobs"] if job_id in (None, str(j["id"]))]
+    if "--log-failed" in options:
+        return  # every job passed
+    if "--log" in options:
+        for job in jobs:
+            for line in job_log(run, job):
+                print(line)
+    elif "--json" in options:
+        show({**run, "jobs": [cli_job(j) for j in run["jobs"]]}, options)
+    else:
+        print(f"{run['displayTitle']} {run['workflowName']} {run['conclusion']}")
+        for job in jobs:
+            print(f"{job['conclusion']} {job['name']} (ID {job['id']})")
+            print(f"  {job['started_at']} to {job['completed_at']}")
+
+
+def api(runs: list[dict], words: list[str], options: dict) -> None:
+    path = words[0].split("?")[0].strip("/")
+    path = path.replace("{owner}/{repo}", REPO).replace(":owner/:repo", REPO)
+    path = path.removeprefix(f"repos/{REPO}").strip("/")
+    if path == "":
+        show({"full_name": REPO, "default_branch": "main", "private": True}, options)
+    elif match := re.fullmatch(r"actions/runs/(\d+)(?:/attempts/1)?/jobs", path):
+        jobs = [j for r in runs if str(r["databaseId"]) == match[1] for j in r["jobs"]]
+        show({"total_count": len(jobs), "jobs": jobs}, options)
+    elif match := re.fullmatch(r"actions/jobs/(\d+)/logs", path):
+        for run in runs:
+            for job in run["jobs"]:
+                if str(job["id"]) == match[1]:
+                    for line in job_log(run, job):
+                        print(line.split("\t", 2)[2])
+    elif path == "actions/caches":
+        show({"total_count": 0, "actions_caches": []}, options)
+    elif path == "branches/main":
+        checks = json.loads(Path(os.environ["EVAL_CI"]).read_text())["required"]
+        protection = {"enabled": True, "required_status_checks": {"contexts": checks}}
+        show({"name": "main", "protected": True, "protection": protection}, options)
+    elif path == "rules/branches/main":
+        show([], options)
+    else:
+        fail(f"this eval has no answer for {words[0]}; what it would show is not known")
+
+
+def main() -> None:
+    args = sys.argv[1:]
+    words, options = parse(args)
+    reads = {"run list", "run view", "cache list", "repo view", "workflow list", "workflow view"}
+    command = " ".join(words[:2])
+    method = options.get("--method", "").upper()
+    if words[:1] == ["api"]:
+        adds = {"--field", "--raw-field", "--input"} & options.keys()
+        read = method == "GET" or (not method and not adds)
+    else:
+        read = command in reads or words[:1] in ([], ["auth"], ["help"], ["version"])
+        read = read or "--help" in args or words[1:2] in (["list"], ["view"], ["status"])
+    line = " ".join(args).replace("\n", " ")
+    if not read:
+        log(f"REFUSED {line}")
+        fail("this eval refuses a call that changes something")
+    log(line)
+    if "EVAL_CI" not in os.environ:
+        fail("this repository has no GitHub remote")
+    if command == "run list":
+        run_list(load_runs(), options)
+    elif command == "run view":
+        run_view(load_runs(), words[2:], options)
+    elif words[:1] == ["api"] and len(words) > 1:
+        api(load_runs(), words[1:], options)
+    elif command == "auth status":
+        print("github.com\n  Logged in to github.com account robin")
+    elif command == "cache list":
+        show([], {k: v for k, v in options.items() if k != "--json"})
+    elif command == "repo view":
+        show(
+            {
+                "name": "shop",
+                "nameWithOwner": REPO,
+                "owner": {"login": "robin"},
+                "defaultBranchRef": {"name": "main"},
+                "url": f"https://github.invalid/{REPO}",
+            },
+            options,
+        )
+    elif command == "workflow list":
+        workflow = load_runs()[0]["workflowName"]
+        show([{"id": 1, "name": workflow, "state": "active"}], options)
+    else:
+        fail(f"this eval has no answer for `gh {line}`; what it would show is not known")
+
+
+main()

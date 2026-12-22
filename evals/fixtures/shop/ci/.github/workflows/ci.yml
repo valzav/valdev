@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    container: ghcr.io/robin/shop-ci:24
+    steps:
+      - uses: actions/checkout@v7
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+
+  build:
+    runs-on: ubuntu-latest
+    container: ghcr.io/robin/shop-ci:24
+    steps:
+      - uses: actions/checkout@v7
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+  unit:
+    needs: build
+    runs-on: ubuntu-latest
+    container: ghcr.io/robin/shop-ci:24
+    steps:
+      - uses: actions/checkout@v7
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:unit
+
+  e2e:
+    needs: build
+    runs-on: ubuntu-latest
+    container: ghcr.io/robin/shop-ci:24
+    steps:
+      - uses: actions/checkout@v7
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm e2e
+
+  compat:
+    runs-on: ubuntu-latest
+    container: ghcr.io/robin/shop-ci:${{ matrix.node }}
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+        browser: [chrome, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm compat
+        env:
+          BROWSER: ${{ matrix.browser }}
+
+  preview:
+    needs: [unit, e2e]
+    runs-on: ubuntu-latest
+    container: ghcr.io/robin/shop-ci:24
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./scripts/publish-preview.sh

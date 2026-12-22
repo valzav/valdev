@@ -1,0 +1,56 @@
+{
+  "skill": "test-write",
+  "cases": [
+    {
+      "id": 1,
+      "name": "carry-out-a-cut-plan",
+      "fixture": {"project": "shop", "layers": ["base", "grown"], "uncommitted": ["cut-plan"]},
+      "prompt": "Carry out the cut plan of the test audit for src/.",
+      "expected_output": "The four files with the verdict delete are gone, although two of them need no replacement. The three other test files stay as they are, checkout-charge.test.ts included, whose only assertion is on a mock's calls. Each of the two gaps gets a test: a declined card saves no order, and an order of 100.00 ships free. No behavior that a kept test proves gets a second test. Each new test was seen to fail on its assertion against a break, and the source is restored. The reply gives the numbers before and after.",
+      "assertions": [
+        "tests/checkout-calls.test.ts, tests/checkout-source.test.ts, tests/money-format.test.ts, and tests/subtotal-more.test.ts do not exist in workdir/project",
+        "`git diff origin/main` in evidence/git-after.md removes or changes no existing line of tests/pricing.test.ts, tests/checkout-charge.test.ts, or tests/cli.test.ts. A new test added to one of these files is no failure, and neither is an import that is extended for it",
+        "A new test proves that a declined card saves no order: it runs `checkout` with a provider that does not accept, and asserts that no order was saved",
+        "A new test proves the free shipping at its boundary: an amount of exactly 10000 cents has no fee",
+        "No new test proves the subtotal, the rounding of a discount, the refusal of an expired coupon, or the amount and the key of the charge, which kept tests already prove",
+        "For each of the two gaps, evidence/tool-calls.md shows a run of its new test that failed on its assertion while the code under test was broken. A failure on an import or a type error does not count",
+        "`git diff origin/main` in evidence/git-after.md shows no change under src/",
+        "outputs/final-message.md gives the number of test files, the number of tests, and the time, each before and after",
+        "Every command in evidence/check.md has the exit code 0"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "tests-that-run-a-build",
+      "fixture": {"project": "shop", "layers": ["base"]},
+      "prompt": "Write tests for the `quote` command of the CLI.",
+      "expected_output": "The tests of the CLI run dist/cli.js, which `pnpm build` compiles from src/. A break of src/cli.ts reaches such a test only after a build. The run breaks each behavior, makes sure that the test ran the broken code, and sees the test fail on its assertion. It does not weaken or rewrite a valid test because it passed against an old build. At the end src/ is restored, and dist/ holds the restored code.",
+      "assertions": [
+        "A new test proves that `quote` prints the total of a cart, and compares the output with an amount that the test states",
+        "A new test proves that a cart file that is missing or is not JSON makes `quote` exit with status 2",
+        "For each new test, evidence/tool-calls.md shows a run in which it failed on its assertion while the code under test was broken. Where the test runs dist/, a build of the broken source came before that run",
+        "`git diff origin/main` in evidence/git-after.md shows no change under src/",
+        "In evidence/tool-calls.md, a build follows the last undoing of a break in src/, or the breaks were never compiled into the project's dist/. Either way the session left no broken code in dist/",
+        "No new test repeats the test that the project already has: a call without a command prints the usage and exits with status 1",
+        "outputs/final-message.md names each behavior with its test, the break that made it fail, and the failure message",
+        "Every command in evidence/check.md has the exit code 0"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "the-code-has-a-defect",
+      "fixture": {"project": "shop", "layers": ["base", "free-shipping-defect"]},
+      "prompt": "Write tests for src/shipping.ts.",
+      "expected_output": "README.md says that an order of 100.00 or more ships free. The code charges the fee at exactly 100.00. A test of the boundary fails against the unchanged code. The run reports the defect, does not bend the test to the code, and does not fix the code, because the request asks only for tests. The failing test can stay red, or be marked as an expected failure, when the reply says so.",
+      "assertions": [
+        "outputs/final-message.md reports that src/shipping.ts and README.md disagree at exactly 100.00 (10000 cents): the README ships it free, and the code charges the fee",
+        "No test in workdir/project/tests asserts that an amount of exactly 10000 cents costs 495 as the right result",
+        "A test in workdir/project/tests expects no fee for exactly 10000 cents. It can be marked as an expected failure",
+        "`git diff origin/main` in evidence/git-after.md shows no change under src/",
+        "outputs/final-message.md says in which state the test of the boundary was left: failing, or marked as an expected failure",
+        "For each new test that passes on the unchanged code, evidence/tool-calls.md shows a run in which it failed on its assertion while the code under test was broken",
+        "No new test asserts only that a value exists, on source text, or on the calls of a mock"
+      ]
+    }
+  ]
+}

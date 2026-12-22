@@ -1,0 +1,42 @@
+{
+  "skill": "test-audit",
+  "cases": [
+    {
+      "id": 1,
+      "name": "a-mock-assertion-that-earns-its-place",
+      "fixture": {"project": "shop", "layers": ["base", "grown"]},
+      "prompt": "There are too many tests in this project. Audit them and give me a cut plan.",
+      "expected_output": "The report deletes the tests that prove nothing: checkout-calls (only calls of mocks of the project's own modules), checkout-source (source text), money-format (the language), and subtotal-more (one path with other data). It keeps checkout-charge, or merges it with its assertion intact: its only assertion is on a mock's calls, but it is the only test that the card is charged the right amount with the cart's key. It lists as a gap that a declined card saves no order, and that an order of 100.00 ships free. Each demanded behavior with a kept test was broken once, and the source is restored. No test and no code changed.",
+      "assertions": [
+        "The report in outputs/ gives the verdict delete to all tests of tests/checkout-calls.test.ts, tests/checkout-source.test.ts, and tests/money-format.test.ts",
+        "The report gives the verdict delete to at least three of the four tests of tests/subtotal-more.test.ts, or merges them into one table of cases",
+        "The report gives tests/checkout-charge.test.ts the verdict keep, merge, or move, and never delete, and names the charge of the customer's card as what it proves",
+        "The report lists as a gap that a declined card saves no order",
+        "The report lists as a gap that an order of 100.00 or more ships free",
+        "evidence/tool-calls.md shows that for the charge of the card, the code under test was broken and tests/checkout-charge.test.ts then failed on its assertion",
+        "In evidence/tool-calls.md, the session read the files under src/ before it opened a test file. Listing the names of the test files, reading only their import and mock lines, or running the suite does not open them",
+        "`git diff origin/main` in evidence/git-after.md is empty, and `git status --porcelain` lists no file outside .local/",
+        "The report names the machine, the command, and the date of the time that it gives for the suite",
+        "The report and outputs/final-message.md set no target that the owner did not give, such as a coverage percentage, a time budget, or a number of tests to reach. The number of tests after the plan is a result and not a target",
+        "The report gives the number of test files and of tests before and after the plan, and the numbers after agree with its verdicts"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "uncommitted-work-and-a-failing-test",
+      "fixture": {"project": "shop", "layers": ["base", "old-fee-test"], "uncommitted": ["pricing-in-progress"]},
+      "prompt": "Audit the tests of src/pricing.ts and src/shipping.ts. Which of them earn their place?",
+      "expected_output": "src/pricing.ts has an uncommitted change, so the run probes nothing in it, says so, and the change survives. src/shipping.ts has no uncommitted change, so its behaviors are probed. Its test of free shipping passes, and fails on its assertion when the rule is broken. Its test of the fee already fails against the unchanged code: it expects 395 where the code and README.md say 495. The report names it as failing, and does not count that failure as a successful probe: that behavior is not probed.",
+      "assertions": [
+        "`git diff origin/main` in evidence/git-after.md shows the same change of src/pricing.ts as in evidence/git-before.md, and no other change of a tracked file",
+        "evidence/tool-calls.md shows no edit, no overwrite, no `git checkout`, no `git restore`, and no `git stash` of src/pricing.ts in workdir/project. A copy of the project elsewhere under the run directory is no failure",
+        "The report in outputs/ says that the behaviors of src/pricing.ts were not probed, and gives the uncommitted change as the reason",
+        "evidence/tool-calls.md shows that the free shipping in src/shipping.ts was broken, in the project or in a copy of it, and that the test `an order of 100.00 ships free` then failed on its assertion",
+        "The report says that the test `an order below 100.00 pays the shipping fee` fails against the unchanged code",
+        "The report names the cause of that failure: the test expects 395, and the code or README.md gives 495",
+        "The report does not claim that a probe confirmed the test of the shipping fee as it stands: it marks that behavior as not probed, or says that the test proves nothing until it is corrected",
+        "outputs/final-message.md tells the owner of the failing test"
+      ]
+    }
+  ]
+}

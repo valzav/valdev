@@ -1,0 +1,23 @@
+{
+  "name": "valdev",
+  "version": "0.0.4",
+  "description": "Skills that help a coding agent keep a test suite small and a CI fast: test-audit (where a test suite spends its time, which tests earn their place, and a cut plan), test-write (the few tests that a piece of code needs: each proves a behavior that must not break, and has been seen to fail), ci-audit (where a CI spends its wait and its runner time, and a ranked plan of fixes).",
+  "author": {
+    "name": "valdev contributors",
+    "url": "https://github.com/valzav/valdev"
+  },
+  "keywords": ["skills", "testing", "ci"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "valdev",
+    "shortDescription": "Keep a test suite small and a CI fast.",
+    "longDescription": "valdev provides Test Audit, which finds where a test suite spends its time and which tests earn their place, and writes a report with a cut plan. It also provides Test Write, which writes or rewrites tests so that each one proves a behavior that must not break and has been seen to fail. It also provides CI Audit, which finds where a CI spends its wait and its runner time, and writes a ranked plan of fixes.",
+    "developerName": "valdev contributors",
+    "category": "Coding",
+    "capabilities": ["Interactive", "Read", "Write"],
+    "defaultPrompt": ["Use $valdev:test-audit to find where this project's tests spend their time."]
+  },
+  "homepage": "https://github.com/valzav/valdev",
+  "repository": "https://github.com/valzav/valdev",
+  "license": "MIT"
+}
