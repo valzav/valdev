@@ -2,6 +2,7 @@
   "layers": {
     "base": "Add the shop's checkout",
     "grown": "Add more tests",
+    "cli-quotes": "Test the quote command",
     "free-shipping-defect": "Simplify the shipping fee",
     "old-fee-test": "Test the shipping fee",
     "ci": "Run the checks on GitHub Actions",

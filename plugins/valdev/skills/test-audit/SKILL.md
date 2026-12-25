@@ -38,7 +38,7 @@ Read the reference file for the project's language in `references/`, if there is
 
 - For each test file: the time of each phase that the runner reports, such as the start of the runner, import, setup, environment, and test bodies. Sum each phase over the suite and over each module.
 - Name the largest consumers: the phases, the modules, the files.
-- For the files that take the most time, say what each one tests, as far as its path and its imports show. Do not read the tests themselves yet: step 3 comes first. A file that tests the project's tooling, such as a CI script, the test setup, or a migration, is not a test of the product.
+- For the files that take the most time, say what each one tests, as far as its path and its imports show. Read their hooks, their fixtures, and the helpers that those call, to find setup that each test pays for again. Do not read the test bodies or the assertions yet: step 3 comes first. A file that tests the project's tooling, such as a CI script, the test setup, or a migration, is not a test of the product.
 - Read `references/levers.md`. Keep each lever whose measurement applies.
 
 ### 3. List the demand
