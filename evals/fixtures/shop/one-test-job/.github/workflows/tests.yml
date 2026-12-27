@@ -1,0 +1,14 @@
+name: Tests
+
+on:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: ghcr.io/robin/shop-ci:24
+    steps:
+      - uses: actions/checkout@v7
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test
