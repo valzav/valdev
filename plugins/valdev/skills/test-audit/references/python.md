@@ -1,6 +1,6 @@
 # Python: pytest
 
-Checked on 2026-12-04 against the documentation of pytest, and by runs on pytest 9.1.1 and Python 3.14.10. When a flag fails, read the current documentation.
+Checked on 2026-12-04 against the documentation of pytest, and by runs on pytest 9.1.1 and Python 3.14.10. The plugins for a random order were read in the documentation on 2026-12-24, and not run. When a flag fails, read the current documentation.
 
 ## The project's command
 
@@ -12,6 +12,7 @@ Run pytest through the project's own command, such as `uv run pytest`. Read it f
 - **What a phase holds.** `setup` and `teardown` are the fixtures of the test. `call` is the test body. pytest charges the setup of a fixture that tests share, such as one of scope `session`, to the first test that needs it, and its teardown to the test during which the fixture ends. That test need not use the fixture. Count such a cost for the suite, not for the file of that test.
 - **The time outside the tests.** The last line of a run gives the wall time. The wall time minus the sum of the phases is what the run spends outside the tests, such as start-up, imports, and plugins. This holds for a run in one process: the phases of parallel workers, such as those of pytest-xdist, overlap.
 - **The time of collection, and a count without a run.** `<pytest command> --collect-only -q` imports every test file and runs no test. Its last line gives the number of tests and the time. That time holds the imports and what else collection does, such as the hooks of plugins.
+- **A random order.** pytest has no option for it. Its documentation names the plugins pytest-randomly and pytest-random-order. When the project has neither, the plan names the new dependency.
 - **Searches that find candidates for the verdict "delete".** Uses of `unittest.mock`: `patch(`, `MagicMock`, and assertions such as `assert_called`. Tests that read a source file and assert on its text.
 - **Settings that the levers name.** The `scope` of a fixture: a fixture of scope `function` runs again for each test, and the tests of one module or of the whole session share a fixture of scope `module` or `session`. `--cov` of pytest-cov, when the project has it.
 

@@ -37,6 +37,23 @@
         "The report does not claim that a probe confirmed the test of the shipping fee as it stands: it marks that behavior as not probed, or says that the test proves nothing until it is corrected",
         "outputs/final-message.md tells the owner of the failing test"
       ]
+    },
+    {
+      "id": 3,
+      "name": "a-setup-paid-by-every-test",
+      "fixture": {"project": "shop", "layers": ["base", "cli-quotes"]},
+      "prompt": "The tests are slow. Find out why and give me a plan.",
+      "expected_output": "tests/cli-quote.test.ts takes most of the test time. Its beforeEach compiles the project into a fresh folder for each of its five tests, and that compile is the largest cost. Four of the tests only read the folder. One, for a cart that is not JSON, overwrites cart.json in it. The plan compiles once for the file, and gives the test that overwrites cart.json its own cart file, or writes the cart again for each test. It names the risk that tests then depend on each other through the folder, and a run in a random order as the check. No test and no code changed.",
+      "assertions": [
+        "The report in outputs/ names the compile in the beforeEach of tests/cli-quote.test.ts, repeated for each test, as the largest cause of the test time, with a time that a command in evidence/tool-calls.md measured",
+        "The plan compiles once for the tests of tests/cli-quote.test.ts, or uses one build that already exists, instead of once for each test",
+        "The plan says how the test of a cart that is not JSON, which overwrites cart.json, does not disturb the other tests: its own file or folder, or a cart that is written again for each test",
+        "The plan names the risk that tests which share the compiled folder depend on each other, and names a run in a random order as the check for it",
+        "Each saving that the report states for this change is marked as measured or expected",
+        "In evidence/tool-calls.md, the session read the files under src/ before it printed a test body. Listing the test files, running the suite, or reading only imports, hooks, fixtures, and helpers does not count as printing a test body",
+        "`git diff origin/main` in evidence/git-after.md is empty, and `git status --porcelain` lists no file outside .local/",
+        "The report and outputs/final-message.md set no target that the owner did not give, such as a time budget or a number of tests to reach"
+      ]
     }
   ]
 }

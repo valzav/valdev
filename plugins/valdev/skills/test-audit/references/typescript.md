@@ -1,6 +1,6 @@
 # TypeScript: Vitest and Playwright
 
-Checked on 2026-12-04 against the documentation of Vitest and of Playwright, and by runs on Vitest 5.1.0. When a flag fails, read the current documentation.
+Checked on 2026-12-04 against the documentation of Vitest and of Playwright, and by runs on Vitest 5.1.0. The random order was checked on 2026-12-24, on Vitest 5.1.2. When a flag fails, read the current documentation.
 
 ## The project's command
 
@@ -15,6 +15,7 @@ In the commands below, `<vitest command>` is the project's call of Vitest withou
 - The built-in JSON reporter (`--reporter=json --outputFile=<path>`) gives a file only the time of its test bodies, so it hides the other phases.
 - The `Duration` line at the end of a run gives the phases for the whole run. It names `prepareMs` "worker", and it shows the transform wait as its own phase.
 - **Which imports are slow.** `--experimental.importDurations.print` prints the slowest imported modules.
+- **A random order.** `--sequence.shuffle`, and `--sequence.seed=<seed>` to repeat an order. Vitest prints the seed. Vitest 5.1.2 refuses the option `--seed`, which its newer documentation names.
 - **A count without a run.** `<vitest command> list --filesOnly` lists the test files.
 - **The environment.** A test file takes a DOM by a `// @vitest-environment jsdom` comment, or by the configuration. Count both.
 - **Searches that find candidates for the verdict "delete".** Calls of `vi.mock(`. Assertions with `toHaveBeenCalled`. Tests that read a source file and assert on its text.
