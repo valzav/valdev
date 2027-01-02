@@ -1,0 +1,16 @@
+{
+  "workflow": "Tests",
+  "path": ".github/workflows/tests.yml",
+  "event": "pull_request",
+  "runner": "ubuntu-latest",
+  "runner_wait": 3,
+  "required": ["test"],
+  "jobs": {
+    "test": {"steps": {"actions/checkout@v7": 5, "pnpm install --frozen-lockfile": 60, "pnpm build": 20, "pnpm test": 600}}
+  },
+  "output": {
+    "pnpm install --frozen-lockfile": ["Progress: resolved 412, reused 0, downloaded 412, added 412, done"],
+    "pnpm build": ["$ tsc -p tsconfig.build.json"],
+    "pnpm test": [" Test Files  7 passed (7)", "   Duration  600.00s"]
+  }
+}
